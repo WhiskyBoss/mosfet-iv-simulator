@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOSFET I-V 模擬 MOSFET I-V Simulator</title>
+<style>
+:root{--bg:#101018;--card:#1a1a28;--card2:#222234;--ink:#f2f0ff;--mut:#aaa6c8;--acc:#ffcf5c;--acc2:#6ecbff;--line:#353550;--good:#5eeaa0;--bad:#ff7a90}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans TC",sans-serif;background:radial-gradient(900px 500px at 85% -10%,#3a2f10,transparent),var(--bg);color:var(--ink)}
+.wrap{max-width:1060px;margin:0 auto;padding:18px 14px 40px}
+header{padding:22px 4px 8px}h1{margin:0;font-size:clamp(25px,6vw,40px)}h1 .en{color:var(--acc);font-size:.55em;display:block;margin-top:4px;letter-spacing:.14em;text-transform:uppercase}
+.sub{color:var(--mut);line-height:1.65;max-width:800px}
+.badge{display:inline-block;background:#3a2f10;color:var(--acc);border:1px solid #6b5716;border-radius:999px;padding:4px 12px;font-size:13px;margin-top:6px}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.grid{display:grid;grid-template-columns:1fr;gap:14px}@media(min-width:820px){.grid{grid-template-columns:330px 1fr}}
+label{display:block;font-size:13.5px;color:var(--mut);margin:10px 0 2px}label b{color:var(--ink);float:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--acc);height:26px}
+.presets{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.presets button{flex:1;min-width:90px;padding:10px 6px;border-radius:10px;border:1px solid var(--line);background:#141424;color:var(--ink);font-size:13.5px;cursor:pointer}
+.presets button:hover{border-color:var(--acc)}
+figure{margin:0 0 12px}figcaption{font-size:13px;color:var(--mut);margin-top:6px}figcaption b{color:var(--ink)}
+canvas.plot{width:100%;aspect-ratio:16/10;display:block;border-radius:10px;border:1px solid var(--line);background:#0c0c16}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}@media(min-width:820px){.stats{grid-template-columns:repeat(4,1fr)}}
+.stat{background:#12121f;border:1px solid var(--line);border-radius:12px;padding:12px}.stat .k{font-size:12px;color:var(--mut)}.stat .v{font-size:19px;font-weight:700;margin-top:3px;font-variant-numeric:tabular-nums}
+.note{color:var(--mut);line-height:1.75;font-size:14.5px}.note code{color:var(--acc2)}
+footer{color:var(--mut);font-size:13px;line-height:1.7;border-top:1px solid var(--line);margin-top:22px;padding-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>MOSFET I-V 模擬<span class="en">MOSFET I-V Simulator</span></h1>
+<p class="sub">緊湊模型（compact model）即時計算輸出特性 I<sub>D</sub>–V<sub>DS</sub> 與轉移特性 I<sub>D</sub>–V<sub>GS</sub>（線性＋對數），涵蓋次臨界斜率、速度飽和、基體效應、通道長度調變與 DIBL。</p>
+<span class="badge">⚠ 教育用緊湊模型，非 BSIM / 非實測萃取參數</span>
+</header>
+
+<div class="grid">
+<section class="card" aria-label="參數">
+<label>閘極電壓 V<sub>GS</sub> (V)<b id="vgsVal"></b></label>
+<input type="range" id="vgs" min="0" max="1.8" step="0.01" value="1.2">
+<label>汲極電壓 V<sub>DS</sub> (V)<b id="vdsVal"></b></label>
+<input type="range" id="vds" min="0" max="1.8" step="0.01" value="1.0">
+<label>源極-基體電壓 V<sub>SB</sub> (V)<b id="vsbVal"></b></label>
+<input type="range" id="vsb" min="0" max="1.5" step="0.05" value="0">
+<label>寬長比 W/L<b id="wlVal"></b></label>
+<input type="range" id="wl" min="1" max="100" step="1" value="10">
+<label>臨界電壓 V<sub>th0</sub> (V)<b id="vthVal"></b></label>
+<input type="range" id="vth0" min="0.2" max="0.8" step="0.01" value="0.45">
+<label>次臨界因子 n<b id="nVal"></b></label>
+<input type="range" id="nf" min="1" max="2" step="0.01" value="1.3">
+<label>基體效應係數 γ (√V)<b id="gammaVal"></b></label>
+<input type="range" id="gamma" min="0" max="0.8" step="0.02" value="0.4">
+<label>通道長度調變 λ (1/V)<b id="lambdaVal"></b></label>
+<input type="range" id="lambda" min="0" max="0.2" step="0.005" value="0.02">
+<label>DIBL 係數 η (V/V)<b id="etaVal"></b></label>
+<input type="range" id="eta" min="0" max="0.15" step="0.005" value="0.03">
+<label>速度飽和電壓 V<sub>c</sub>=E<sub>c</sub>L (V)<b id="vcVal"></b></label>
+<input type="range" id="vc" min="0.2" max="5" step="0.1" value="1.0">
+<label>溫度 T (K)<b id="tempVal"></b></label>
+<input type="range" id="temp" min="233" max="398" step="1" value="300">
+<div class="presets">
+<button type="button" data-preset="long">長通道</button>
+<button type="button" data-preset="short">短通道</button>
+<button type="button" data-preset="sub">次臨界偏壓</button>
+</div>
+</section>
+
+<section class="card">
+<figure><canvas class="plot" id="cvOut" width="720" height="450"></canvas>
+<figcaption><b>輸出特性</b> I<sub>D</sub>–V<sub>DS</sub>（V<sub>GS</sub> 步進曲線族，圓點為目前偏壓）</figcaption></figure>
+<figure><canvas class="plot" id="cvTrans" width="720" height="450"></canvas>
+<figcaption><b>轉移特性</b> I<sub>D</sub>–V<sub>GS</sub>：橘色線性、藍色 log₁₀（右軸概念，次臨界區為直線）</figcaption></figure>
+</section>
+</div>
+
+<section class="card">
+<div class="stats">
+<div class="stat"><div class="k">汲極電流 I<sub>D</sub></div><div class="v" id="stId">–</div></div>
+<div class="stat"><div class="k">工作區</div><div class="v" id="stRegion">–</div></div>
+<div class="stat"><div class="k">有效臨界電壓 V<sub>th,eff</sub> (V)</div><div class="v" id="stVth">–</div></div>
+<div class="stat"><div class="k">過驅動電壓 V<sub>ov</sub> (V)</div><div class="v" id="stVov">–</div></div>
+<div class="stat"><div class="k">次臨界斜率 SS (mV/dec)</div><div class="v" id="stSS">–</div></div>
+<div class="stat"><div class="k">轉導 g<sub>m</sub></div><div class="v" id="stGm">–</div></div>
+<div class="stat"><div class="k">輸出電導 g<sub>ds</sub> / r<sub>o</sub></div><div class="v" id="stGds">–</div></div>
+<div class="stat"><div class="k">本徵增益 g<sub>m</sub>/g<sub>ds</sub></div><div class="v" id="stGain">–</div></div>
+</div>
+</section>
+
+<section class="card note">
+<h2 style="color:var(--ink);margin-top:0">模型方程式與誠實標示</h2>
+<p>核心採 EKV 風格平滑內插：<code>I_D = I_spec·[ln(1+e^{Vov/(2nVt)})² − ln(1+e^{(Vov−VDS)/(2nVt)})²]</code>，其中 <code>I_spec=2n²βVt²</code>、<code>β=μCox·W/L</code>（μC<sub>ox</sub>=200 µA/V² 固定）。強反轉飽和區退化為平方律 (β/2)V<sub>ov</sub>²，次臨界區退化為指數律，斜率 <code>SS=n·Vt·ln10</code>（300 K、n=1 時約 59.6 mV/dec 的熱極限）。</p>
+<p>二階效應：基體效應 <code>Vth=Vth0+γ(√(2φF+VSB)−√(2φF))</code>（2φ<sub>F</sub>=0.7 V）；DIBL 使 <code>Vth,eff=Vth−η·VDS</code>；速度飽和以因子 <code>1/(1+Vov,eff/Vc)</code> 修正（V<sub>ov</sub>≫V<sub>c</sub> 時 I<sub>D</sub> 對 V<sub>ov</sub> 由平方轉為近線性）；通道長度調變乘上 <code>(1+λVDS)</code>。溫度影響 V<sub>t</sub>=kT/q、V<sub>th0</sub>（−1.5 mV/K）與遷移率（∝T<sup>−1.5</sup>），皆為教學近似。g<sub>m</sub>、g<sub>ds</sub> 以數值微分求得。</p>
+<p>標示：這是教育用緊湊模型，不是 BSIM4/BSIM-CMG，也未經任何製程實測校準；未含串聯電阻、閘極漏電、GIDL、自熱與崩潰等效應，數值僅供理解趨勢與數量級。</p>
+</section>
+
+<footer>免責聲明：本網站為非營利教育用途，內容僅供學習與教學示範，不構成任何電路設計、製程或產品規格建議；實際設計請使用代工廠提供的 PDK 模型與模擬工具。</footer>
+</div>
+
+<script>
+(function(){
+'use strict';
+var KB_Q=8.617333262e-5; // k/q in V/K
+var DEFAULTS={wl:10,muCox:200e-6,vth0:0.45,n:1.3,gamma:0.4,twoPhiF:0.7,
+  lambda:0.02,eta:0.03,vc:1.0,temp:300};
+function merge(p){var o={},k;for(k in DEFAULTS)o[k]=DEFAULTS[k];
+  if(p)for(k in p)if(p[k]!=null)o[k]=p[k];return o;}
+function thermalVoltage(temp){return KB_Q*temp;}
+function subthresholdSlope(n,temp){return n*thermalVoltage(temp)*Math.LN10*1000;} // mV/dec
+function thresholdVoltage(p,vsb,vds){
+  p=merge(p);vsb=vsb||0;vds=vds||0;
+  var vth0T=p.vth0-0.0015*(p.temp-300);
+  return vth0T+p.gamma*(Math.sqrt(p.twoPhiF+Math.max(0,vsb))-Math.sqrt(p.twoPhiF))-p.eta*vds;
+}
+function softplus(x){return x>40?x:(x<-40?Math.exp(x):Math.log1p(Math.exp(x)));}
+function drainCurrent(p,vgs,vds,vsb){
+  p=merge(p);vsb=vsb||0;
+  if(vds<=0)return 0;
+  var vt=thermalVoltage(p.temp);
+  var muCoxT=p.muCox*Math.pow(300/p.temp,1.5);
+  var beta=muCoxT*p.wl;
+  var vth=thresholdVoltage(p,vsb,vds);
+  var vov=vgs-vth;
+  var iSpec=2*p.n*p.n*beta*vt*vt;
+  var aS=softplus(vov/(2*p.n*vt));
+  var aD=softplus((vov-vds)/(2*p.n*vt));
+  var id=iSpec*(aS*aS-aD*aD);
+  var vovEff=2*p.n*vt*aS; // -> vov in strong inversion, -> 0 in subthreshold
+  id/= (1+vovEff/p.vc);   // velocity saturation compact factor
+  id*= (1+p.lambda*vds);  // channel-length modulation
+  return Math.max(0,id);
+}
+function region(p,vgs,vds,vsb){
+  p=merge(p);
+  var vth=thresholdVoltage(p,vsb,vds),vov=vgs-vth;
+  if(vov<0)return '次臨界區';
+  if(vds<vov)return '線性區';
+  return vov>p.vc?'飽和區（速度飽和）':'飽和區';
+}
+function smallSignal(p,vgs,vds,vsb){
+  var h=1e-4;
+  var gm=(drainCurrent(p,vgs+h,vds,vsb)-drainCurrent(p,vgs-h,vds,vsb))/(2*h);
+  var gds=(drainCurrent(p,vgs,vds+h,vsb)-drainCurrent(p,vgs,Math.max(0,vds-h),vsb))/((vds+h)-Math.max(0,vds-h));
+  return{gm:gm,gds:gds,ro:gds>0?1/gds:Infinity,gain:gds>0?gm/gds:Infinity,
+    id:drainCurrent(p,vgs,vds,vsb)};
+}
+function outputCurves(p,vgsList,vdsMax,points){
+  points=points||61;vdsMax=vdsMax||1.8;
+  return vgsList.map(function(vgs){
+    var xs=[],ys=[];
+    for(var i=0;i<points;i++){var v=vdsMax*i/(points-1);
+      xs.push(v);ys.push(drainCurrent(p,vgs,v,0));}
+    return{vgs:vgs,xs:xs,ys:ys};
+  });
+}
+function transferCurve(p,vds,vsb,vgsMax,points){
+  points=points||121;vgsMax=vgsMax||1.8;
+  var xs=[],ys=[];
+  for(var i=0;i<points;i++){var v=vgsMax*i/(points-1);
+    xs.push(v);ys.push(drainCurrent(p,v,vds,vsb));}
+  return{xs:xs,ys:ys};
+}
+// constant-current Vth extraction at Id = 1e-7 * W/L (A), Vds given
+function extractVth(p,vds,vsb){
+  p=merge(p);var target=1e-7*p.wl,lo=-0.5,hi=2.5;
+  for(var i=0;i<80;i++){var mid=(lo+hi)/2;
+    if(drainCurrent(p,mid,vds,vsb)<target)lo=mid;else hi=mid;}
+  return (lo+hi)/2;
+}
+function fmtCurrent(a){
+  if(a>=1e-3)return (a*1e3).toFixed(3)+' mA';
+  if(a>=1e-6)return (a*1e6).toFixed(2)+' µA';
+  if(a>=1e-9)return (a*1e9).toFixed(2)+' nA';
+  return (a*1e12).toFixed(2)+' pA';
+}
+/* ---------- UI ---------- */
+function ctxOf(id){var c=document.getElementById(id);if(!c||!c.getContext)return null;
+  try{return c.getContext('2d');}catch(e){return null;}}
+var COLORS=['#6ecbff','#5eeaa0','#ffcf5c','#ff9d6e','#ff7a90','#c39bff','#7af0e0'];
+function axes(ctx,W,H,padL,padB,padT,padR,xMax,yMax,xLabel,yLabel){
+  ctx.strokeStyle='#353550';ctx.fillStyle='#aaa6c8';ctx.font='13px system-ui';ctx.lineWidth=1;
+  for(var i=0;i<=4;i++){
+    var gx=padL+i/4*(W-padL-padR),gy=padT+i/4*(H-padB-padT);
+    ctx.beginPath();ctx.moveTo(gx,padT);ctx.lineTo(gx,H-padB);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(padL,gy);ctx.lineTo(W-padR,gy);ctx.stroke();
+    ctx.fillText((xMax*i/4).toFixed(2),gx-12,H-padB+18);
+    ctx.fillText((yMax*(1-i/4)).toPrecision(2),6,gy+4);
+  }
+  ctx.fillText(xLabel,W-110,H-8);ctx.fillText(yLabel,6,padT-2);
+}
+function $(id){return document.getElementById(id);}
+function readParams(){
+  return{wl:parseFloat($('wl').value),vth0:parseFloat($('vth0').value),
+    n:parseFloat($('nf').value),gamma:parseFloat($('gamma').value),
+    lambda:parseFloat($('lambda').value),eta:parseFloat($('eta').value),
+    vc:parseFloat($('vc').value),temp:parseFloat($('temp').value)};
+}
+function update(){
+  var p=readParams(),vgs=parseFloat($('vgs').value),vds=parseFloat($('vds').value),
+      vsb=parseFloat($('vsb').value);
+  $('vgsVal').textContent=vgs.toFixed(2)+' V';$('vdsVal').textContent=vds.toFixed(2)+' V';
+  $('vsbVal').textContent=vsb.toFixed(2)+' V';$('wlVal').textContent=p.wl;
+  $('vthVal').textContent=p.vth0.toFixed(2)+' V';$('nVal').textContent=p.n.toFixed(2);
+  $('gammaVal').textContent=p.gamma.toFixed(2);$('lambdaVal').textContent=p.lambda.toFixed(3);
+  $('etaVal').textContent=p.eta.toFixed(3);$('vcVal').textContent=p.vc.toFixed(1)+' V';
+  $('tempVal').textContent=p.temp+' K';
+  var ss=smallSignal(p,vgs,vds,vsb);
+  var vthEff=thresholdVoltage(p,vsb,vds);
+  $('stId').textContent=fmtCurrent(ss.id);
+  $('stRegion').textContent=region(p,vgs,vds,vsb);
+  $('stVth').textContent=vthEff.toFixed(3);
+  $('stVov').textContent=(vgs-vthEff).toFixed(3);
+  $('stSS').textContent=subthresholdSlope(p.n,p.temp).toFixed(1);
+  $('stGm').textContent=(ss.gm*1e3).toFixed(3)+' mS';
+  $('stGds').textContent=(ss.gds*1e6).toFixed(1)+' µS / '+(isFinite(ss.ro)?(ss.ro/1000).toFixed(1)+' kΩ':'∞');
+  $('stGain').textContent=isFinite(ss.gain)?ss.gain.toFixed(1):'∞';
+  drawOutput(p,vgs,vds,vsb,ss.id);
+  drawTransfer(p,vgs,vds,vsb,ss.id);
+  return{params:p,vgs:vgs,vds:vds,vsb:vsb,id:ss.id};
+}
+function drawOutput(p,vgs,vds,vsb,idBias){
+  var ctx=ctxOf('cvOut');if(!ctx)return;
+  var W=720,H=450,padL=64,padB=40,padT=22,padR=16;
+  ctx.clearRect(0,0,W,H);
+  var curves=outputCurves(p,[0.6,0.9,1.2,1.5,1.8].map(function(v){return v;}),1.8,73)
+    .map(function(c){ // apply vsb by recomputing
+      return{vgs:c.vgs,xs:c.xs,ys:c.xs.map(function(x){return drainCurrent(p,c.vgs,x,vsb);})};});
+  var yMax=0;curves.forEach(function(c){c.ys.forEach(function(y){if(y>yMax)yMax=y;});});
+  yMax*=1.1;if(yMax<=0)yMax=1e-3;
+  axes(ctx,W,H,padL,padB,padT,padR,1.8,yMax*1e3,'VDS (V)','ID (mA)');
+  function X(v){return padL+v/1.8*(W-padL-padR);}
+  function Y(v){return H-padB-v/yMax*(H-padB-padT);}
+  curves.forEach(function(c,ci){
+    ctx.strokeStyle=COLORS[ci%COLORS.length];ctx.lineWidth=2.2;ctx.beginPath();
+    c.xs.forEach(function(x,i){var px=X(x),py=Y(c.ys[i]);
+      if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);});
+    ctx.stroke();
+    ctx.fillStyle=COLORS[ci%COLORS.length];
+    ctx.fillText('VGS='+c.vgs.toFixed(1),X(1.8)-78,Y(c.ys[c.ys.length-1])-4);
+  });
+  ctx.fillStyle='#ffffff';ctx.beginPath();
+  ctx.arc(X(vds),Y(idBias),6,0,2*Math.PI);ctx.fill();
+  ctx.strokeStyle='#ffcf5c';ctx.lineWidth=2;ctx.stroke();
+}
+function drawTransfer(p,vgs,vds,vsb,idBias){
+  var ctx=ctxOf('cvTrans');if(!ctx)return;
+  var W=720,H=450,padL=64,padB=40,padT=22,padR=16;
+  ctx.clearRect(0,0,W,H);
+  var tc=transferCurve(p,vds,vsb,1.8,145);
+  var yMax=0;tc.ys.forEach(function(y){if(y>yMax)yMax=y;});yMax*=1.1;if(yMax<=0)yMax=1e-3;
+  axes(ctx,W,H,padL,padB,padT,padR,1.8,yMax*1e3,'VGS (V)','ID (mA)');
+  function X(v){return padL+v/1.8*(W-padL-padR);}
+  function Y(v){return H-padB-v/yMax*(H-padB-padT);}
+  var logMin=-12,logMax=Math.log10(yMax);
+  function Ylog(v){var l=Math.log10(Math.max(v,1e-13));
+    return H-padB-(l-logMin)/(logMax-logMin)*(H-padB-padT);}
+  ctx.strokeStyle='#6ecbff';ctx.lineWidth=2;ctx.beginPath();
+  tc.xs.forEach(function(x,i){var px=X(x),py=Ylog(tc.ys[i]);
+    if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);});
+  ctx.stroke();
+  ctx.strokeStyle='#ffcf5c';ctx.lineWidth=2.4;ctx.beginPath();
+  tc.xs.forEach(function(x,i){var px=X(x),py=Y(tc.ys[i]);
+    if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);});
+  ctx.stroke();
+  ctx.fillStyle='#ffcf5c';ctx.fillText('線性 ID',padL+10,padT+16);
+  ctx.fillStyle='#6ecbff';ctx.fillText('log10 ID（次臨界直線）',padL+10,padT+36);
+  ctx.fillStyle='#ffffff';ctx.beginPath();
+  ctx.arc(X(vgs),Y(idBias),6,0,2*Math.PI);ctx.fill();
+  ctx.strokeStyle='#ffcf5c';ctx.lineWidth=2;ctx.stroke();
+}
+var PRESETS={
+  long:{vgs:1.2,vds:1.0,vsb:0,wl:10,vth0:0.45,nf:1.15,gamma:0.5,lambda:0.005,eta:0.005,vc:5,temp:300},
+  short:{vgs:1.2,vds:1.0,vsb:0,wl:20,vth0:0.35,nf:1.45,gamma:0.25,lambda:0.12,eta:0.1,vc:0.4,temp:300},
+  sub:{vgs:0.3,vds:0.8,vsb:0,wl:10,vth0:0.45,nf:1.3,gamma:0.4,lambda:0.02,eta:0.03,vc:1.0,temp:300}
+};
+function applyPreset(name){
+  var pr=PRESETS[name];if(!pr)return;
+  Object.keys(pr).forEach(function(id){var el=$(id);if(el)el.value=pr[id];});
+  update();
+}
+['vgs','vds','vsb','wl','vth0','nf','gamma','lambda','eta','vc','temp'].forEach(function(id){
+  var el=$(id);if(el)el.addEventListener('input',update);
+});
+Array.prototype.forEach.call(document.querySelectorAll('[data-preset]'),function(btn){
+  btn.addEventListener('click',function(){applyPreset(btn.getAttribute('data-preset'));});
+});
+if($('vgs'))update();
+window.__app={DEFAULTS:DEFAULTS,thermalVoltage:thermalVoltage,
+  subthresholdSlope:subthresholdSlope,thresholdVoltage:thresholdVoltage,
+  drainCurrent:drainCurrent,region:region,smallSignal:smallSignal,
+  outputCurves:outputCurves,transferCurve:transferCurve,extractVth:extractVth,
+  fmtCurrent:fmtCurrent,applyPreset:applyPreset,update:update};
+})();
+</script>
+</body>
+</html>
